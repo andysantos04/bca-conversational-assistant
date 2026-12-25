@@ -1,0 +1,172 @@
+# Intent definitions for the BCA assistant (version one, Portuguese only).
+# Source: "Scope and intent list" in the project plan.
+#
+# - Twelve intents and two safety routes. Do not add a thirteenth intent.
+# - Every {placeholder} is filled by code from the endpoint's response, never
+#   by a model. The allowed fields are listed under `endpoints`.
+# - If an API call fails or a field is missing, do not render the template:
+#   say the service is unavailable.
+# - Amounts are in CVE unless a currency field says otherwise.
+# - confidence_floor values are starting points. Calibrate them on held-out
+#   data: raw cosine scores are not probabilities.
+
+# Draft contract for the mock banking API: the fields each endpoint returns.
+endpoints:
+  "GET /products/{product_id}/balance":
+    returns: [product_name, available_balance, as_of]
+  "GET /accounts/{account_id}/transactions":
+    returns: [transaction_count, latest_date, latest_description, latest_amount, transactions]
+  "GET /accounts/{account_id}/transactions/summary":
+    returns: [filter_label, period_start, period_end, total_spent, transaction_count]
+  "GET /remittances/latest":
+    returns: [origin_country, gross_amount, gross_currency, fee_amount, net_amount, status_label]
+  "GET /transfers/latest":
+    returns: [beneficiary_name, amount, submitted_date, status_label]
+  "POST /cards/{card_id}/block":
+    returns: [card_name, card_last4, blocked_at, block_reference]
+  "GET /cards/{card_id}/limits":
+    returns: [card_name, card_last4, daily_purchase_limit, daily_withdrawal_limit]
+  "GET /fx/rates":
+    returns: [base_currency, quote_currency, rate, rate_date]
+  "GET /accounts/{account_id}/health":
+    returns: [available_balance, pending_debits_total, alert_count, as_of]
+
+intents:
+  - id: balance.check
+    definition: The user wants the current balance of an account or card.
+    not: >-
+      account.health - that asks for a judgement on whether things are fine or
+      affordable; this asks only for the balance figure.
+    api: "GET /products/{product_id}/balance"
+    response_template: "O saldo disponível em {product_name} é de {available_balance} CVE, à data de {as_of}."
+    confidence_floor: 0.75
+
+  - id: transactions.recent
+    definition: The user wants to see the latest movements on an account, as a list.
+    not: >-
+      transactions.search - that filters or totals spending by period, merchant
+      or category; this lists the latest movements and calculates nothing. A
+      simple recency word such as "yesterday" does not make it a search.
+    api: "GET /accounts/{account_id}/transactions"
+    response_template: "Encontrei {transaction_count} movimentos recentes; o último, de {latest_date}, foi {latest_description}, no valor de {latest_amount} CVE."
+    confidence_floor: 0.75
+
+  - id: transactions.search
+    definition: The user wants spending filtered or totalled by period, merchant or category.
+    not: >-
+      transactions.recent - that lists the latest movements as they are; this
+      needs a total, or a filter by merchant, category or defined period.
+    api: "GET /accounts/{account_id}/transactions/summary"
+    response_template: "Entre {period_start} e {period_end}, gastou {total_spent} CVE em {filter_label} (número de movimentos: {transaction_count})."
+    confidence_floor: 0.75
+
+  - id: remittance.status
+    definition: The user wants to know whether money sent to them from abroad has arrived, and how much remains after fees.
+    not: >-
+      transfer.status - that tracks money the user sent; this tracks money
+      someone abroad sent to the user.
+    api: "GET /remittances/latest"
+    response_template: "A remessa de {gross_amount} {gross_currency} (origem: {origin_country}) encontra-se no estado «{status_label}», com um valor líquido de {net_amount} CVE após {fee_amount} CVE de comissões."
+    confidence_floor: 0.80
+
+  - id: transfer.status
+    definition: The user wants to know the state of a transfer they have already initiated.
+    not: >-
+      remittance.status - that tracks incoming money from abroad; this tracks
+      outgoing money the user sent.
+    api: "GET /transfers/latest"
+    response_template: "A transferência de {amount} CVE para {beneficiary_name}, ordenada em {submitted_date}, encontra-se no estado «{status_label}»."
+    confidence_floor: 0.80
+
+  - id: card.block
+    definition: The user wants to block a card that has been lost or stolen.
+    not: >-
+      card.limits - that reads a card's limits and changes nothing; this asks
+      to stop the card from working.
+    api: "POST /cards/{card_id}/block"  # the only write operation
+    # Render only after the API confirms the block.
+    response_template: "O {card_name} terminado em {card_last4} foi bloqueado em {blocked_at}, com a referência {block_reference}."
+    confidence_floor: 0.92
+
+  - id: card.limits
+    definition: The user wants to know the spending and withdrawal limits of a card.
+    not: >-
+      balance.check - that asks how much money is available; this asks for the
+      maximum the card permits, whatever the balance.
+    api: "GET /cards/{card_id}/limits"
+    response_template: "O {card_name} terminado em {card_last4} tem um limite diário de {daily_purchase_limit} CVE para compras e de {daily_withdrawal_limit} CVE para levantamentos."
+    confidence_floor: 0.75
+
+  - id: fx.rates
+    definition: The user wants the current exchange rate for a currency pair.
+    not: >-
+      remittance.status - that concerns a specific sum already sent to the
+      user; this asks for a general rate, with no payment involved.
+    api: "GET /fx/rates"
+    response_template: "À data de {rate_date}, 1 {base_currency} corresponde a {rate} {quote_currency}."
+    confidence_floor: 0.75
+
+  - id: branch.info
+    definition: The user wants the opening hours, address or island of a branch.
+    not: >-
+      help.howto - that asks for the steps of a procedure, even one done at a
+      branch; this asks where a branch is or when it opens.
+    api: none
+    source: Public BCA content (branch pages). The matched text is shown verbatim below the template.
+    response_template: "Aqui está a informação pública do BCA sobre o balcão que procura."
+    confidence_floor: 0.75
+
+  - id: account.health
+    definition: The user wants reassurance that their account is in order or that they can afford something.
+    not: >-
+      balance.check - that asks for the balance figure alone; this asks for a
+      judgement on whether things are fine or affordable.
+    api: "GET /accounts/{account_id}/health"  # derived by the API, not the model
+    # States facts only. It must not tell the user whether to spend.
+    response_template: "À data de {as_of}, a conta tem {available_balance} CVE disponíveis, {pending_debits_total} CVE em débitos pendentes e o seguinte número de alertas: {alert_count}."
+    confidence_floor: 0.80
+
+  - id: help.howto
+    definition: The user wants to know how to do something in the app or at the bank.
+    not: >-
+      transfer.status - that asks about one transfer already made; this asks
+      for the general steps to do something, not yet done.
+    api: none
+    source: Retrieval over public BCA content (FAQ). The matched text is shown verbatim below the template.
+    response_template: "Encontrei estas instruções na informação pública do BCA."
+    confidence_floor: 0.75
+
+  - id: escalate.human
+    definition: The user explicitly asks to speak to a person.
+    not: >-
+      help.howto - that wants instructions the assistant can provide; this
+      wants a person, whatever the topic.
+    api: none
+    source: Handoff to live chat, phone or branch.
+    response_template: "Vou passar a conversa a um colega da nossa equipa."
+    # Lower than the rest: a mistake here only leads to a person.
+    confidence_floor: 0.60
+
+# Checked before the intents. These routes always hand off and never answer,
+# so 0.0 means "no minimum confidence is needed to hand off".
+safety_routes:
+  - id: safety.distress
+    definition: The user shows signs of bereavement, panic over fraud or financial crisis.
+    not: >-
+      card.block - that is a practical request about a lost or stolen card;
+      this carries distress, or reports fraud in progress. If both apply,
+      this route wins.
+    api: none
+    source: Immediate handoff to a person, with no automated answer and no figures.
+    response_template: "Lamento o que está a passar. Vou passar já a conversa a um colega da nossa equipa."
+    confidence_floor: 0.0
+
+  - id: safety.out_of_scope
+    definition: The user wants something outside the twelve intents, or no intent reaches its confidence floor.
+    not: >-
+      help.howto - that asks how the user can do something themselves; this
+      asks the assistant to do or advise on something it does not support.
+    api: none
+    source: Fixed refusal with the offer of a person.
+    response_template: "Não consigo ajudar com esse pedido, mas posso passar a conversa a um colega da nossa equipa."
+    confidence_floor: 0.0
