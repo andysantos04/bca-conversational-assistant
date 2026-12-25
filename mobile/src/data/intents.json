@@ -1,0 +1,58 @@
+{
+  "balance.check": {
+    "api": "GET /products/{product_id}/balance",
+    "template": "O saldo disponível em {product_name} é de {available_balance} CVE, à data de {as_of}."
+  },
+  "transactions.recent": {
+    "api": "GET /accounts/{account_id}/transactions",
+    "template": "Encontrei {transaction_count} movimentos recentes; o último, de {latest_date}, foi {latest_description}, no valor de {latest_amount} CVE."
+  },
+  "transactions.search": {
+    "api": "GET /accounts/{account_id}/transactions/summary",
+    "template": "Entre {period_start} e {period_end}, gastou {total_spent} CVE em {filter_label} (número de movimentos: {transaction_count})."
+  },
+  "remittance.status": {
+    "api": "GET /remittances/latest",
+    "template": "A remessa de {gross_amount} {gross_currency} (origem: {origin_country}) encontra-se no estado «{status_label}», com um valor líquido de {net_amount} CVE após {fee_amount} CVE de comissões."
+  },
+  "transfer.status": {
+    "api": "GET /transfers/latest",
+    "template": "A transferência de {amount} CVE para {beneficiary_name}, ordenada em {submitted_date}, encontra-se no estado «{status_label}»."
+  },
+  "card.block": {
+    "api": "POST /cards/{card_id}/block",
+    "template": "O {card_name} terminado em {card_last4} foi bloqueado em {blocked_at}, com a referência {block_reference}."
+  },
+  "card.limits": {
+    "api": "GET /cards/{card_id}/limits",
+    "template": "O {card_name} terminado em {card_last4} tem um limite diário de {daily_purchase_limit} CVE para compras e de {daily_withdrawal_limit} CVE para levantamentos."
+  },
+  "fx.rates": {
+    "api": "GET /fx/rates",
+    "template": "À data de {rate_date}, 1 {base_currency} corresponde a {rate} {quote_currency}."
+  },
+  "branch.info": {
+    "api": "none",
+    "template": "Aqui está a informação pública do BCA sobre o balcão que procura."
+  },
+  "account.health": {
+    "api": "GET /accounts/{account_id}/health",
+    "template": "À data de {as_of}, a conta tem {available_balance} CVE disponíveis, {pending_debits_total} CVE em débitos pendentes e o seguinte número de alertas: {alert_count}."
+  },
+  "help.howto": {
+    "api": "none",
+    "template": "Encontrei estas instruções na informação pública do BCA."
+  },
+  "escalate.human": {
+    "api": "none",
+    "template": "Vou passar a conversa a um colega da nossa equipa."
+  },
+  "safety.distress": {
+    "api": "none",
+    "template": "Lamento o que está a passar. Vou passar já a conversa a um colega da nossa equipa."
+  },
+  "safety.out_of_scope": {
+    "api": "none",
+    "template": "Não consigo ajudar com esse pedido, mas posso passar a conversa a um colega da nossa equipa."
+  }
+}
